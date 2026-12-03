@@ -1,6 +1,5 @@
 from datetime import datetime, timezone, timedelta
-from uuid import UUID, uuid5, NAMESPACE_URL
-import math
+from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
 from sqlalchemy import select, text, func
@@ -131,18 +130,10 @@ async def manual_reading(id:UUID,body:Telemetry,p:Principal=Depends(require('wri
 @router.post('/demo/seed')
 async def seed(p:Principal=Depends(require('write'))):
     if not demo_enabled():raise HTTPException(403,'Sample fleet is available only in demo mode')
-    now=datetime.now(timezone.utc)
+    from .demo_data import fill_sample_fleet
     async with Session.begin() as s:
         await scope(s,p.tenant_id,p.subject)
-        await s.execute(text('SELECT pg_advisory_xact_lock(hashtext(:key))'),{'key':str(p.tenant_id)+':sample'})
-        created=0
-        for i,(name,site,kind) in enumerate([('Hydraulic Pump A1','Houston Plant','Pump'),('Air Compressor B2','Berlin Facility','Compressor'),('Wind Turbine T8','Rotterdam Hub','Turbine'),('Conveyor Motor C3','Singapore Plant','Motor'),('Backup Generator G6','Houston Plant','Generator')]):
-            id=uuid5(NAMESPACE_URL,f'markup:{p.tenant_id}:sample:{i}')
-            if await s.get(Asset,id):continue
-            s.add(Asset(id=id,tenant_id=p.tenant_id,name=name,kind='machine',desired={'site':site,'equipment_type':kind,'firmware':'v2.8.1','data_source':'sample','maintenance_due':(now+timedelta(days=i+1)).date().isoformat(),'maintenance_status':'Scheduled','maintenance_note':'Inspect and service equipment'},reported={}))
-            await s.flush();created+=1
-            for j in range(49):
-                values={'temperature':round(62+i*4+math.sin(j*.4)*5,2),'pressure':round(42+i*3+math.sin(j*.3)*4,2),'vibration':round(2+i*.7+math.sin(j*.5)*.6,2),'humidity':round(45+math.sin(j*.2)*10,2),'power_kw':round(12+i*8+math.sin(j*.3)*2,2),'energy_kwh':round(1200+i*400+j*6,2),'voltage':round(230+math.sin(j*.5)*3,2),'current_a':round(30+i*5+math.sin(j*.4)*2,2),'rpm':round(1400+i*60+math.sin(j*.3)*40,2),'flow_lpm':round(80+i*12+math.sin(j*.2)*5,2),'runtime_hours':round(2500+i*100+j*.5,2),'efficiency_pct':round(91-i+math.sin(j*.2)*2,2)}
-                if i==3 and j==48:values.update(temperature=92.4,vibration=9.2)
-                await record_reading(s,p.tenant_id,id,now-timedelta(minutes=(48-j)*30),values)
-        return {'created':created}
+        created=await fill_sample_fleet(s,p.tenant_id)
+    from .platform import publish
+    await publish(p.tenant_id)
+    return {'created':created}

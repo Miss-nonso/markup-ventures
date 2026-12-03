@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from redis.asyncio import Redis
 from sqlalchemy import text, select
 import structlog
-from .auth import router as auth_router, validate_auth_config, store as auth_store, COOKIE, session_user
+from .auth import router as auth_router, validate_auth_config, demo_enabled, store as auth_store, COOKIE, session_user
 from .security import require, decode, Principal, PERMISSIONS
 from .repository import Session, scope, AssetRepository
 from .models import Alert
@@ -21,14 +21,18 @@ redis = Redis.from_url(os.environ.get('REDIS_URL','redis://localhost:6379'), dec
 @asynccontextmanager
 async def lifespan(app):
     validate_auth_config()
-    worker_task = None
+    tasks = []
     if os.getenv('RUN_WORKER_IN_API') == 'true':
         from .worker import run_forever
-        worker_task = asyncio.create_task(run_forever())
+        tasks.append(asyncio.create_task(run_forever()))
+    if os.getenv('PUBLIC_DEMO') == 'true' and demo_enabled():
+        # Hosted demo: load the sample fleet and keep its readings current.
+        from .demo_data import run_demo_feeder
+        tasks.append(asyncio.create_task(run_demo_feeder()))
     yield
-    if worker_task:
-        worker_task.cancel()
-        with suppress(asyncio.CancelledError): await worker_task
+    for task in tasks:
+        task.cancel()
+        with suppress(asyncio.CancelledError): await task
     await auth_store.aclose()
     await redis.aclose()
 app = FastAPI(title='Markup Ventures Industrial Intelligence', version='1.0.0', lifespan=lifespan)

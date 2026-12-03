@@ -60,5 +60,6 @@ Share the **production** `*.vercel.app` URL. Sign-in on Vercel preview URLs fail
 ## Notes
 
 - **Public demo login.** Visitors sign in with `operator@markupventures.com` / `Markup-Demo-2026!`. The API accepts them only when `DEMO_LOGIN_ENABLED=true` and `PUBLIC_DEMO=true` are set on Render. The login page shows them once the API is reachable, or immediately when `NEXT_PUBLIC_DEMO_LOGIN=true` is set on Vercel. Every visitor uses the same tenant and can add or change its data. For private accounts, set both to `false` and configure `AUTH_USERS_JSON` (see README).
+- **Sample data.** With `PUBLIC_DEMO=true`, the API writes a five-machine sample fleet into the database on startup. It fills in the last 24 hours of readings at 30-minute intervals, then adds a new reading every 30 minutes. When the free service wakes from sleep, it fills in the readings it missed. The rows are real database records, labelled `data_source: sample`.
 - **Login rate limit.** The limit is 10 attempts per 15 minutes per visitor IP. This needs `PROXY_SHARED_SECRET` on both Render and Vercel. Without it, all visitors share one limit.
 - **Live updates.** These use Server-Sent Events through the Vercel proxy, so no extra setup is needed. Leave `NEXT_PUBLIC_WS_URL` unset.
