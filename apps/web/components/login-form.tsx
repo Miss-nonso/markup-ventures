@@ -3,10 +3,19 @@ import { useEffect, useState, type FormEvent } from "react";
 import { LockKeyhole, ArrowRight, ShieldCheck } from "lucide-react";
 import { Brand } from "./brand";
 import { ThemeToggle } from "./theme-toggle";
+// Public demo account (must match DEMO_EMAIL / DEMO_PASSWORD in the API).
+// Shown immediately when NEXT_PUBLIC_DEMO_LOGIN=true, so visitors see it even
+// while a sleeping free-tier backend is still waking up.
+const PUBLIC_DEMO =
+  process.env.NEXT_PUBLIC_DEMO_LOGIN === "true"
+    ? { email: "operator@markupventures.com", password: "Markup-Demo-2026!" }
+    : null;
 export function LoginForm() {
   const [hint, setHint] = useState<{ email: string; password: string } | null>(
-    null,
+    PUBLIC_DEMO,
   );
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => {
@@ -111,6 +120,8 @@ export function LoginForm() {
             maxLength={254}
             placeholder="you@company.com"
             disabled={busy}
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
           />
           <label htmlFor="password">Password</label>
           <input
@@ -122,6 +133,8 @@ export function LoginForm() {
             maxLength={128}
             placeholder="Enter your password"
             disabled={busy}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
           />
           {error && (
             <p className="login-error" role="alert">
@@ -135,13 +148,27 @@ export function LoginForm() {
         </form>
         {hint && (
           <aside className="login-hint">
-            <strong>Explore the local demo</strong>
+            <strong>Try the demo</strong>
             <p>
               Email: <code>{hint.email}</code>
               <br />
               Password: <code>{hint.password}</code>
             </p>
-            <small>Public demo credentials · Development only</small>
+            <button
+              type="button"
+              className="button"
+              disabled={busy}
+              onClick={() => {
+                setEmail(hint.email);
+                setPassword(hint.password);
+              }}
+            >
+              Use demo account
+            </button>
+            <small>
+              Shared demo account · The first sign-in can take up to a minute
+              while the server wakes up.
+            </small>
           </aside>
         )}
         <p className="login-note">

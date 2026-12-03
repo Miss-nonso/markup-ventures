@@ -414,7 +414,7 @@ export function Dashboard({
           )}
           {demoEnabled && (
             <div className="data-notice">
-              Local demo account · Sample readings are labeled and stored in the
+              Shared demo account · Sample readings are labeled and stored in the
               database.{" "}
               <Button
                 disabled={saving}

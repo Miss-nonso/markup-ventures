@@ -38,7 +38,10 @@ async function proxy(
         cache: "no-store",
         redirect: "error",
         signal:
-          endpoint === "events" ? request.signal : AbortSignal.timeout(10000),
+          endpoint === "events"
+            ? request.signal
+            : // Free-tier backends can take ~60 s to wake from sleep.
+              AbortSignal.timeout(70000),
       },
     );
     if (endpoint === "events")

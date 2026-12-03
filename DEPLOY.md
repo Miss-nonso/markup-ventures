@@ -52,12 +52,13 @@ Create a free database at redis.io/cloud and copy its URL: `redis://default:<pas
 3. Add these environment variables:
    - `API_INTERNAL_URL` = `https://<api>.onrender.com`
    - `PROXY_SHARED_SECRET` = the same second secret
+   - `NEXT_PUBLIC_DEMO_LOGIN` = `true`. This shows the demo email and password on the login page straight away, with a **Use demo account** button, even while the API is still waking up. It is read at build time, so redeploy after changing it.
 4. Deploy. Then make sure Render's `WEB_ORIGIN` exactly matches the production URL, with no trailing slash, and redeploy the API if you changed it.
 
 Share the **production** `*.vercel.app` URL. Sign-in on Vercel preview URLs fails, because their origin differs from `WEB_ORIGIN`.
 
 ## Notes
 
-- **Public demo login.** With `DEMO_LOGIN_ENABLED=true` and `PUBLIC_DEMO=true`, the login page shows the shared demo credentials. Every visitor uses the same tenant and can add or change its data. For private accounts, set both to `false` and configure `AUTH_USERS_JSON` (see README).
+- **Public demo login.** Visitors sign in with `operator@markupventures.com` / `Markup-Demo-2026!`. The API accepts them only when `DEMO_LOGIN_ENABLED=true` and `PUBLIC_DEMO=true` are set on Render. The login page shows them once the API is reachable, or immediately when `NEXT_PUBLIC_DEMO_LOGIN=true` is set on Vercel. Every visitor uses the same tenant and can add or change its data. For private accounts, set both to `false` and configure `AUTH_USERS_JSON` (see README).
 - **Login rate limit.** The limit is 10 attempts per 15 minutes per visitor IP. This needs `PROXY_SHARED_SECRET` on both Render and Vercel. Without it, all visitors share one limit.
 - **Live updates.** These use Server-Sent Events through the Vercel proxy, so no extra setup is needed. Leave `NEXT_PUBLIC_WS_URL` unset.
