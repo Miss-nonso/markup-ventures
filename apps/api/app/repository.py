@@ -1,8 +1,23 @@
 import os
 from sqlalchemy.ext.asyncio import create_async_engine, async_sessionmaker
 from sqlalchemy import text, select
+from sqlalchemy.engine import make_url
 from .models import Asset
-engine = create_async_engine(os.environ.get('DATABASE_URL', 'postgresql+asyncpg://markup:markup@localhost:5432/markup'), pool_pre_ping=True)
+
+def database_url(raw: str):
+    """Accept the URL a host hands out (postgres://, postgresql://, ?sslmode=...)
+    and adapt it to the async asyncpg driver this app uses."""
+    url = make_url(raw.strip())
+    if url.drivername in ('postgres', 'postgresql', 'postgresql+psycopg', 'postgresql+psycopg2'):
+        url = url.set(drivername='postgresql+asyncpg')
+    query = dict(url.query)
+    sslmode = query.pop('sslmode', None)
+    query.pop('channel_binding', None)  # libpq-only; asyncpg rejects it
+    if sslmode and 'ssl' not in query:
+        query['ssl'] = sslmode
+    return url.set(query=query)
+
+engine = create_async_engine(database_url(os.environ.get('DATABASE_URL', 'postgresql+asyncpg://markup:markup@localhost:5432/markup')), pool_pre_ping=True)
 Session = async_sessionmaker(engine, expire_on_commit=False)
 
 async def scope(session, tenant_id, actor):

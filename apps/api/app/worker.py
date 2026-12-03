@@ -15,6 +15,20 @@ from .schemas import Telemetry
 
 async def main():
     redis = Redis.from_url(os.environ.get('REDIS_URL','redis://localhost:6379'), decode_responses=True)
+    try: await consume(redis)
+    finally: await redis.aclose()
+
+async def run_forever():
+    """In-process mode (RUN_WORKER_IN_API=true) for hosts without a free worker tier."""
+    log = structlog.get_logger()
+    while True:
+        try: await main()
+        except asyncio.CancelledError: raise
+        except Exception as exc:
+            log.error('worker_crashed', error=str(exc))
+            await asyncio.sleep(5)
+
+async def consume(redis):
     log = structlog.get_logger()
     detector = AnomalyEngine()
     try: await redis.xgroup_create('telemetry','processors',id='0',mkstream=True)

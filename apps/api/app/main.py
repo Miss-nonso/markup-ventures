@@ -1,5 +1,5 @@
 import os, json, asyncio
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from uuid import UUID
 from fastapi import FastAPI, Depends, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -21,7 +21,14 @@ redis = Redis.from_url(os.environ.get('REDIS_URL','redis://localhost:6379'), dec
 @asynccontextmanager
 async def lifespan(app):
     validate_auth_config()
+    worker_task = None
+    if os.getenv('RUN_WORKER_IN_API') == 'true':
+        from .worker import run_forever
+        worker_task = asyncio.create_task(run_forever())
     yield
+    if worker_task:
+        worker_task.cancel()
+        with suppress(asyncio.CancelledError): await worker_task
     await auth_store.aclose()
     await redis.aclose()
 app = FastAPI(title='Markup Ventures Industrial Intelligence', version='1.0.0', lifespan=lifespan)

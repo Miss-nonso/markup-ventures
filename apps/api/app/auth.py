@@ -38,7 +38,11 @@ def valid_hash(encoded: str) -> bool:
         return False
 
 def demo_enabled() -> bool:
-    return os.getenv('APP_ENV', 'production') == 'development' and os.getenv('DEMO_LOGIN_ENABLED') == 'true'
+    # Outside development the shared demo login needs a second, explicit opt-in
+    # (PUBLIC_DEMO=true) so a hosted showcase cannot enable it by accident.
+    if os.getenv('DEMO_LOGIN_ENABLED') != 'true':
+        return False
+    return os.getenv('APP_ENV', 'production') == 'development' or os.getenv('PUBLIC_DEMO') == 'true'
 
 def account():
     if demo_enabled():
@@ -66,7 +70,7 @@ def account_version():
 
 def validate_auth_config():
     if os.getenv('DEMO_LOGIN_ENABLED') == 'true' and not demo_enabled():
-        raise RuntimeError('Demo login is allowed only in development')
+        raise RuntimeError('Demo login outside development also requires PUBLIC_DEMO=true')
     seen=set()
     for row in accounts():
         email,encoded,tenant=row.get('email',''),row.get('password_hash',''),row.get('tenant_id','')
@@ -82,6 +86,19 @@ def validate_auth_config():
             raise RuntimeError('Production WEB_ORIGIN must use HTTPS')
         if len(os.getenv('JWT_SECRET', '')) < 32:
             raise RuntimeError('Production JWT_SECRET must contain at least 32 characters')
+        if os.getenv('PROXY_SHARED_SECRET') and len(os.getenv('PROXY_SHARED_SECRET', '')) < 32:
+            raise RuntimeError('PROXY_SHARED_SECRET must contain at least 32 characters')
+
+def client_ip(request: Request) -> str:
+    # Behind the Next.js proxy every request comes from the proxy's address, so
+    # visitors would share one rate limit. Trust the forwarded visitor IP only
+    # when the proxy proves itself with the shared secret.
+    secret = os.getenv('PROXY_SHARED_SECRET', '')
+    if secret and hmac.compare_digest(request.headers.get('x-proxy-secret', '').encode(), secret.encode()):
+        forwarded = request.headers.get('x-client-ip', '').strip()
+        if forwarded and len(forwarded) <= 45:
+            return forwarded
+    return request.client.host if request.client else 'unknown'
 
 def normalized_origin(value: str, *, referer: bool = False) -> str | None:
     try:
@@ -152,8 +169,8 @@ async def demo(response: Response):
 @router.post('/login')
 async def login(body: Login, request: Request, response: Response):
     check_origin(request)
-    # Do not trust client-supplied forwarded IPs. The proxy shares a conservative limit.
-    key = 'login-limit:' + (request.client.host if request.client else 'unknown')
+    # Client-supplied forwarded IPs are trusted only from the authenticated proxy.
+    key = 'login-limit:' + client_ip(request)
     count = await store.eval("local n=redis.call('INCR',KEYS[1]); if n==1 then redis.call('EXPIRE',KEYS[1],900) end; return n", 1, key)
     if count > 10:
         raise HTTPException(429, 'Too many sign-in attempts. Try again in 15 minutes.', headers={'Retry-After': '900'})

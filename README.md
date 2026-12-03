@@ -2,6 +2,8 @@
 
 A React / Next.js industrial dashboard connected to a tenant-isolated FastAPI, PostgreSQL/TimescaleDB, and Redis backend.
 
+To publish a free hosted demo (Vercel + Render + Neon + Redis Cloud), see [DEPLOY.md](DEPLOY.md).
+
 ## Run locally — from a fresh checkout
 
 ### Prerequisites
@@ -165,7 +167,7 @@ Swagger: http://localhost:8000/docs. Execute `/auth/login` first, then `/alerts`
 
 ## Authentication and deployment boundaries
 
-One configured FleetOperator account is supported without a user-table migration. Sessions are stored in Redis, expire after one hour, rotate on login and are revoked on logout or account-configuration change. Cookies are HttpOnly and SameSite=Strict, with Secure enabled outside development. Login attempts are limited to 10 per connection IP per 15 minutes; users behind the Next.js proxy currently share that conservative limit. Production per-client limits require a configured trusted ingress.
+One configured FleetOperator account is supported without a user-table migration. Sessions are stored in Redis, expire after one hour, rotate on login and are revoked on logout or account-configuration change. Cookies are HttpOnly and SameSite=Strict, with Secure enabled outside development. Login attempts are limited to 10 per IP per 15 minutes. Behind the Next.js proxy, all users share that limit unless `PROXY_SHARED_SECRET` is set on both the proxy and the API. When it is set, the proxy forwards each visitor's IP and the API trusts it.
 
 To use a private account, generate a hash interactively:
 

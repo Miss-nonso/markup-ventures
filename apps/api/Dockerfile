@@ -6,4 +6,5 @@ COPY app ./app
 RUN useradd --uid 10001 app
 USER app
 EXPOSE 8000
-CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]
+# Hosts such as Render inject PORT; Compose uses the 8000 default.
+CMD ["sh","-c","exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]

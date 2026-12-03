@@ -1,0 +1,35 @@
+# Render Blueprint for the free public demo. See DEPLOY.md.
+# The API runs the telemetry worker in-process because Render's background
+# workers have no free plan.
+services:
+  - type: web
+    name: markup-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    healthCheckPath: /healthz
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: RUN_WORKER_IN_API
+        value: "true"
+      # Shared public demo account. Set both to "false" and configure
+      # AUTH_USERS_JSON for private accounts instead.
+      - key: DEMO_LOGIN_ENABLED
+        value: "true"
+      - key: PUBLIC_DEMO
+        value: "true"
+      - key: JWT_SECRET
+        generateValue: true
+      # Values below are entered in the Render dashboard on first deploy.
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: WEB_ORIGIN
+        sync: false
+      - key: API_ORIGIN
+        sync: false
+      - key: PROXY_SHARED_SECRET
+        sync: false

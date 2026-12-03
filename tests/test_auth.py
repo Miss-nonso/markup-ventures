@@ -137,4 +137,25 @@ class AuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(auth.valid_hash(encoded));self.assertTrue(auth.verify_password('a-long-private-password',encoded))
         self.assertFalse(auth.verify_password('incorrect',encoded));self.assertFalse(auth.valid_hash('scrypt$bad'))
 
+    async def test_public_demo_requires_explicit_opt_in(self):
+        settings={'APP_ENV':'production','DEMO_LOGIN_ENABLED':'true','PUBLIC_DEMO':'true','WEB_ORIGIN':'https://demo.example.com'}
+        with patch.dict(os.environ,settings):
+            auth.validate_auth_config()
+            self.assertTrue((await self.client.get('/auth/demo')).json()['enabled'])
+            r=await self.client.post('/auth/login',json={'email':auth.DEMO_EMAIL,'password':auth.DEMO_PASSWORD},headers={'Origin':'https://demo.example.com'})
+            self.assertEqual(r.status_code,200);self.assertIn('secure',r.headers['set-cookie'].lower())
+        with patch.dict(os.environ,{**settings,'DEMO_LOGIN_ENABLED':'false'}):
+            self.assertFalse(auth.demo_enabled())
+
+    async def test_forwarded_ip_trusted_only_with_proxy_secret(self):
+        from starlette.requests import Request
+        def request(headers):
+            return Request({'type':'http','client':('10.0.0.1',1),'headers':[(k.encode(),v.encode()) for k,v in headers.items()]})
+        secret='s'*40
+        with patch.dict(os.environ,{'PROXY_SHARED_SECRET':secret}):
+            self.assertEqual(auth.client_ip(request({'x-proxy-secret':secret,'x-client-ip':'203.0.113.7'})),'203.0.113.7')
+            self.assertEqual(auth.client_ip(request({'x-proxy-secret':'wrong','x-client-ip':'203.0.113.7'})),'10.0.0.1')
+        with patch.dict(os.environ,{'PROXY_SHARED_SECRET':''}):
+            self.assertEqual(auth.client_ip(request({'x-proxy-secret':'','x-client-ip':'203.0.113.7'})),'10.0.0.1')
+
 if __name__=='__main__': unittest.main()

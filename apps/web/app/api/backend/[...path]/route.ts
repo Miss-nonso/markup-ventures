@@ -16,6 +16,16 @@ async function proxy(
     const value = request.headers.get(key);
     if (value) headers.set(key, value);
   }
+  // Lets the API rate-limit logins per visitor instead of per proxy. The host
+  // (e.g. Vercel) sets x-real-ip / x-forwarded-for, overwriting client values.
+  const proxySecret = process.env.PROXY_SHARED_SECRET;
+  const clientIp =
+    request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  if (proxySecret && clientIp) {
+    headers.set("x-proxy-secret", proxySecret);
+    headers.set("x-client-ip", clientIp);
+  }
   try {
     const body = request.method === "GET" ? undefined : await request.text();
     if (body && body.length > 16384) return new Response(null, { status: 413 });

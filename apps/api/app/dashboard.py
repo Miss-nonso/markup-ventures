@@ -130,7 +130,7 @@ async def manual_reading(id:UUID,body:Telemetry,p:Principal=Depends(require('wri
 
 @router.post('/demo/seed')
 async def seed(p:Principal=Depends(require('write'))):
-    if not demo_enabled():raise HTTPException(403,'Sample fleet is available only in local demo mode')
+    if not demo_enabled():raise HTTPException(403,'Sample fleet is available only in demo mode')
     now=datetime.now(timezone.utc)
     async with Session.begin() as s:
         await scope(s,p.tenant_id,p.subject)
