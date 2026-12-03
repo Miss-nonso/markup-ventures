@@ -23,7 +23,7 @@ export function Brand() {
         <path d="M18 28V8" stroke="currentColor" strokeWidth="2" />
       </svg>
       <div>
-        markup<span>VENTURES / SYSTEMS</span>
+        Markup<span>VENTURES / SYSTEMS</span>
       </div>
     </div>
   );
